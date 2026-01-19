@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Access Authorization</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f0ebf8; display: flex; justify-content: center; padding: 20px; color: #202124; }
+        .form-container { width: 100%; max-width: 640px; background: white; border-radius: 8px; border-top: 10px solid #673ab7; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: relative; overflow: hidden; }
+        .header { padding: 30px; border-bottom: 1px solid #dadce0; }
+        .header h1 { margin: 0; font-size: 28px; font-weight: 500; }
+        .header p { margin-top: 10px; color: #5f6368; font-size: 14px; line-height: 1.6; }
+        .content { padding: 24px; }
+        .question-box { background: white; padding: 20px; border: 1px solid #dadce0; border-radius: 8px; margin-bottom: 15px; transition: 0.3s; }
+        .question-box:focus-within { border-color: #673ab7; background-color: #f8f9fa; }
+        .question-label { display: block; font-size: 16px; margin-bottom: 10px; font-weight: 500; }
+        input[type="text"], input[type="tel"] { width: 100%; border: none; border-bottom: 1px solid #ccc; padding: 8px 0; font-size: 16px; outline: none; background: transparent; }
+        input:focus { border-bottom: 2px solid #673ab7; }
+        .error-text { color: #d93025; font-size: 12px; margin-top: 8px; display: none; font-weight: 500; }
+        
+        /* Terms & Conditions Section */
+        .terms-box { margin: 20px 0; padding: 15px; background: #f1f3f4; border-radius: 5px; border-left: 5px solid #673ab7; }
+        .terms-text { font-size: 13px; color: #3c4043; margin-bottom: 10px; }
+        .checkbox-container { display: flex; align-items: flex-start; cursor: pointer; font-size: 14px; user-select: none; }
+        .checkbox-container input { margin-top: 4px; margin-right: 10px; }
+
+        .btn-submit { background-color: #673ab7; color: white; border: none; padding: 12px 30px; border-radius: 4px; cursor: pointer; font-size: 15px; font-weight: 600; width: 100%; transition: 0.2s; }
+        .btn-submit:hover { background-color: #512da8; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .btn-submit:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        /* --- 新增：成功提交的全屏覆盖层 --- */
+        #successOverlay {
+            display: none; /* 默认隐藏 */
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: white;
+            z-index: 100;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            animation: fadeIn 0.5s;
+        }
+        .checkmark-circle {
+            width: 80px; height: 80px;
+            background: #e8f5e9;
+            color: #2e7d32;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 50px;
+            margin-bottom: 20px;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div class="form-container">
+    <div id="successOverlay">
+        <div class="checkmark-circle">✓</div>
+        <h2 style="color: #2e7d32; margin-bottom: 10px;">Submitted Successfully!</h2>
+        <p style="color: #5f6368; padding: 0 30px;">Your authorization is active.<br>Please tap your <strong>RFID Card</strong> on the vehicle now.</p>
+        <p style="font-size: 12px; color: #999; margin-top: 30px;">Page will refresh automatically...</p>
+    </div>
+
+    <div class="header">
+        <h1>Smart Vehicle Access Control</h1>
+        <p>This system is monitored by GPS. Unauthorized use or leaving the designated <strong>E-Access @ Hexapro</strong> zone will result in an automatic account ban.</p>
+    </div>
+
+    <div class="content">
+        <div class="question-box">
+            <label class="question-label">Full Name as per IC</label>
+            <input type="text" id="fullName" placeholder="e.g. MUHAMMAD ALI BIN AHMAD">
+        </div>
+
+        <div class="question-box">
+            <label class="question-label">Identity Card (IC) Number</label>
+            <input type="text" id="icNumber" placeholder="000000-00-0000">
+            <div id="icError" class="error-text">⚠️ Format error: Must be 12 digits with hyphens (XXXXXX-XX-XXXX)</div>
+        </div>
+
+        <div class="question-box">
+            <label class="question-label">Mobile Contact Number</label>
+            <input type="tel" id="phoneNumber" placeholder="e.g. 0123456789">
+            <div id="phoneError" class="error-text">⚠️ Invalid number: Must be 10-11 digits without special characters</div>
+        </div>
+
+        <div class="terms-box">
+            <div class="terms-text">
+                <strong>Rental Terms:</strong><br>
+                1. Vehicle must remain within campus boundaries.<br>
+                2. User is responsible for any damage during the session.<br>
+                3. System will auto-lock after 30 seconds of inactivity.
+            </div>
+            <label class="checkbox-container">
+                <input type="checkbox" id="agreeTerm">
+                I hereby confirm that the information provided is accurate and I agree to the terms and conditions.
+            </label>
+        </div>
+
+        <button class="btn-submit" id="submitBtn" onclick="submitForm()">AUTHORIZE & UNLOCK</button>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        databaseURL: "https://my-rental-system-21f83-default-rtdb.asia-southeast1.firebasedatabase.app"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    function submitForm() {
+        const name = document.getElementById("fullName").value.trim();
+        const ic = document.getElementById("icNumber").value.trim();
+        const phone = document.getElementById("phoneNumber").value.trim();
+        const agree = document.getElementById("agreeTerm").checked;
+        const btn = document.getElementById("submitBtn");
+
+        const icPattern = /^\d{6}-\d{2}-\d{4}$/;
+        const phonePattern = /^\d{10,11}$/;
+
+        document.getElementById("icError").style.display = "none";
+        document.getElementById("phoneError").style.display = "none";
+
+        if (!name) { alert("Full Name is required."); return; }
+        
+        if (!icPattern.test(ic)) {
+            document.getElementById("icError").style.display = "block";
+            return;
+        }
+
+        if (!phonePattern.test(phone.replace(/-/g, ""))) {
+            document.getElementById("phoneError").style.display = "block";
+            return;
+        }
+
+        if (!agree) {
+            alert("Please read and agree to the Terms & Conditions before proceeding.");
+            return;
+        }
+
+        // --- 开始处理提交 ---
+        btn.disabled = true;
+        btn.innerText = "Processing Authorization...";
+
+        const userSummary = "User: " + name + " | IC: " + ic + " | Ph: " + phone;
+
+        db.ref("car_01").update({
+            status: "active",
+            last_user: userSummary,
+            is_banned: false
+        }).then(() => {
+            // --- 显示成功提交的覆盖层 ---
+            document.getElementById("successOverlay").style.display = "flex";
+            
+            // 6秒后刷新页面
+            setTimeout(() => { location.reload(); }, 6000);
+        }).catch((err) => {
+            alert("Database Error: " + err.message);
+            btn.disabled = false;
+            btn.innerText = "AUTHORIZE & UNLOCK";
+        });
+    }
+</script>
+
+</body>
+</html>
