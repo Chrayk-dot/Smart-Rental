@@ -3,170 +3,159 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vehicle Access Authorization</title>
+    <title>Smart Access & Monitor Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
     <style>
-        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f0ebf8; display: flex; justify-content: center; padding: 20px; color: #202124; }
-        .form-container { width: 100%; max-width: 640px; background: white; border-radius: 8px; border-top: 10px solid #673ab7; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: relative; overflow: hidden; }
-        .header { padding: 30px; border-bottom: 1px solid #dadce0; }
-        .header h1 { margin: 0; font-size: 28px; font-weight: 500; }
-        .header p { margin-top: 10px; color: #5f6368; font-size: 14px; line-height: 1.6; }
-        .content { padding: 24px; }
-        .question-box { background: white; padding: 20px; border: 1px solid #dadce0; border-radius: 8px; margin-bottom: 15px; transition: 0.3s; }
-        .question-box:focus-within { border-color: #673ab7; background-color: #f8f9fa; }
-        .question-label { display: block; font-size: 16px; margin-bottom: 10px; font-weight: 500; }
-        input[type="text"], input[type="tel"] { width: 100%; border: none; border-bottom: 1px solid #ccc; padding: 8px 0; font-size: 16px; outline: none; background: transparent; }
-        input:focus { border-bottom: 2px solid #673ab7; }
-        .error-text { color: #d93025; font-size: 12px; margin-top: 8px; display: none; font-weight: 500; }
+        :root { --primary: #007bff; --success: #28a745; --danger: #dc3545; --warning: #ffc107; }
+        body { 
+            font-family: 'Segoe UI', sans-serif; background: #1a202c; color: white; 
+            min-height: 100vh; margin: 0; padding: 20px; display: flex; justify-content: center; align-items: center;
+        }
+        .container { 
+            background: #2d3748; padding: 25px; border-radius: 40px; 
+            width: 100%; max-width: 420px; box-shadow: 0 20px 40px rgba(0,0,0,0.4); text-align: center;
+        }
+        .title { display: flex; align-items: center; font-size: 24px; margin-bottom: 20px; font-weight: 400; }
+        .title i { margin-right: 15px; font-size: 28px; color: var(--primary); }
+
+        .form-group { text-align: left; margin-bottom: 15px; }
+        label { display: block; margin-bottom: 8px; font-size: 14px; color: #a0aec0; }
+        input { 
+            width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #4a5568; 
+            background: #1a202c; color: white; box-sizing: border-box; font-size: 16px;
+        }
+        .error-msg { color: #f87171; font-size: 12px; margin-top: 5px; display: none; }
+        .btn { 
+            width: 100%; background: var(--primary); color: white; border: none; 
+            padding: 16px; border-radius: 16px; font-weight: bold; cursor: pointer; font-size: 16px; margin-top: 10px;
+        }
+
+        #monitorSection { display: none; }
+        .status-banner { 
+            background: rgba(220, 53, 69, 0.15); border: 2px solid #dc3545; color: #f87171;
+            padding: 22px; border-radius: 15px; font-size: 24px; font-weight: bold;
+            letter-spacing: 3px; margin-bottom: 25px; text-transform: uppercase;
+        }
+        .status-banner.active { background: rgba(40, 167, 69, 0.15); border-color: #28a745; color: #4ade80; }
         
-        /* Terms & Conditions Section */
-        .terms-box { margin: 20px 0; padding: 15px; background: #f1f3f4; border-radius: 5px; border-left: 5px solid #673ab7; }
-        .terms-text { font-size: 13px; color: #3c4043; margin-bottom: 10px; }
-        .checkbox-container { display: flex; align-items: flex-start; cursor: pointer; font-size: 14px; user-select: none; }
-        .checkbox-container input { margin-top: 4px; margin-right: 10px; }
-
-        .btn-submit { background-color: #673ab7; color: white; border: none; padding: 12px 30px; border-radius: 4px; cursor: pointer; font-size: 15px; font-weight: 600; width: 100%; transition: 0.2s; }
-        .btn-submit:hover { background-color: #512da8; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
-        .btn-submit:disabled { background-color: #ccc; cursor: not-allowed; }
-
-        /* --- 新增：成功提交的全屏覆盖层 --- */
-        #successOverlay {
-            display: none; /* 默认隐藏 */
-            position: absolute;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: white;
-            z-index: 100;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            text-align: center;
-            animation: fadeIn 0.5s;
+        .info-panel { background: #3d4a5d; padding: 20px; border-radius: 20px; text-align: left; margin-bottom: 20px; }
+        .info-row { display: flex; align-items: center; margin: 12px 0; font-size: 15px; }
+        .info-row i { width: 30px; color: var(--primary); }
+        
+        .log-box { 
+            background: rgba(0,0,0,0.25); padding: 15px; border-radius: 15px; 
+            text-align: left; font-size: 12px; color: #a0aec0; line-height: 1.6; min-height: 60px;
         }
-        .checkmark-circle {
-            width: 80px; height: 80px;
-            background: #e8f5e9;
-            color: #2e7d32;
-            border-radius: 50%;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            font-size: 50px;
-            margin-bottom: 20px;
-        }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
     </style>
 </head>
 <body>
 
-<div class="form-container">
-    <div id="successOverlay">
-        <div class="checkmark-circle">✓</div>
-        <h2 style="color: #2e7d32; margin-bottom: 10px;">Submitted Successfully!</h2>
-        <p style="color: #5f6368; padding: 0 30px;">Your authorization is active.<br>Please tap your <strong>RFID Card</strong> on the vehicle now.</p>
-        <p style="font-size: 12px; color: #999; margin-top: 30px;">Page will refresh automatically...</p>
-    </div>
-
-    <div class="header">
-        <h1>Smart Vehicle Access Control</h1>
-        <p>This system is monitored by GPS. Unauthorized use or leaving the designated <strong>E-Access @ Hexapro</strong> zone will result in an automatic account ban.</p>
-    </div>
-
-    <div class="content">
-        <div class="question-box">
-            <label class="question-label">Full Name as per IC</label>
-            <input type="text" id="fullName" placeholder="e.g. MUHAMMAD ALI BIN AHMAD">
-        </div>
-
-        <div class="question-box">
-            <label class="question-label">Identity Card (IC) Number</label>
-            <input type="text" id="icNumber" placeholder="000000-00-0000">
-            <div id="icError" class="error-text">⚠️ Format error: Must be 12 digits with hyphens (XXXXXX-XX-XXXX)</div>
-        </div>
-
-        <div class="question-box">
-            <label class="question-label">Mobile Contact Number</label>
-            <input type="tel" id="phoneNumber" placeholder="e.g. 0123456789">
-            <div id="phoneError" class="error-text">⚠️ Invalid number: Must be 10-11 digits without special characters</div>
-        </div>
-
-        <div class="terms-box">
-            <div class="terms-text">
-                <strong>Rental Terms:</strong><br>
-                1. Vehicle must remain within campus boundaries.<br>
-                2. User is responsible for any damage during the session.<br>
-                3. System will auto-lock after 30 seconds of inactivity.
+    <div class="container">
+        <div id="formSection">
+            <div class="title"><i class="fas fa-id-card"></i> Smart Access</div>
+            <div class="form-group">
+                <label>Full Name</label>
+                <input type="text" id="fullName" placeholder="Enter Full Name">
             </div>
-            <label class="checkbox-container">
-                <input type="checkbox" id="agreeTerm">
-                I hereby confirm that the information provided is accurate and I agree to the terms and conditions.
-            </label>
+            <div class="form-group">
+                <label>IC Number (XXXXXX-XX-XXXX)</label>
+                <input type="text" id="icNumber" placeholder="000000-00-0000" maxlength="14">
+                <div id="icError" class="error-msg">⚠️ Invalid IC! Must follow: XXXXXX-XX-XXXX</div>
+            </div>
+            <div class="form-group">
+                <label>Mobile Number</label>
+                <input type="tel" id="phoneNumber" placeholder="0123456789">
+            </div>
+            <button class="btn" onclick="handleAuth()">AUTHORIZE & UNLOCK</button>
         </div>
 
-        <button class="btn-submit" id="submitBtn" onclick="submitForm()">AUTHORIZE & UNLOCK</button>
+        <div id="monitorSection">
+            <div class="title"><i class="fas fa-satellite-dish"></i> Cloud Monitor</div>
+            <div id="statusBanner" class="status-banner">SECURED</div>
+            <div class="info-panel">
+                <div class="info-row"><i class="fas fa-user-circle"></i> <b>User:</b> <span id="userName">---</span></div>
+                <div class="info-row"><i class="fas fa-phone-alt"></i> <b>Mobile:</b> <span id="userPhone">---</span></div>
+                <div class="info-row"><i class="fas fa-hourglass-half"></i> <b>Time Left:</b> <span id="timeLeft">0</span>s</div>
+                <div class="info-row"><i class="fas fa-map-marker-alt"></i> <b>GPS:</b> <span id="coords">0.00, 0.00</span></div>
+            </div>
+            <a id="mapBtn" href="#" target="_blank" class="btn" style="background:#007bff; text-decoration:none; display:block; margin-bottom:20px;">
+                <i class="fab fa-google"></i> Track Location
+            </a>
+            <div style="text-align: left; font-size: 12px; color: #718096; margin-bottom: 8px;">Recent History:</div>
+            <div class="log-box" id="historyLog">Loading records...</div>
+        </div>
     </div>
-</div>
 
-<script>
-    const firebaseConfig = {
-        databaseURL: "https://my-rental-system-21f83-default-rtdb.asia-southeast1.firebasedatabase.app"
-    };
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+    <script>
+        const firebaseConfig = { databaseURL: "https://my-rental-system-21f83-default-rtdb.asia-southeast1.firebasedatabase.app" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
 
-    function submitForm() {
-        const name = document.getElementById("fullName").value.trim();
-        const ic = document.getElementById("icNumber").value.trim();
-        const phone = document.getElementById("phoneNumber").value.trim();
-        const agree = document.getElementById("agreeTerm").checked;
-        const btn = document.getElementById("submitBtn");
+        function handleAuth() {
+            const name = document.getElementById("fullName").value.trim();
+            const ic = document.getElementById("icNumber").value.trim();
+            const phone = document.getElementById("phoneNumber").value.trim();
+            const icError = document.getElementById("icError");
 
-        const icPattern = /^\d{6}-\d{2}-\d{4}$/;
-        const phonePattern = /^\d{10,11}$/;
+            const icPattern = /^\d{6}-\d{2}-\d{4}$/;
 
-        document.getElementById("icError").style.display = "none";
-        document.getElementById("phoneError").style.display = "none";
+            if(!name || !ic || !phone) { alert("Please fill all details"); return; }
 
-        if (!name) { alert("Full Name is required."); return; }
-        
-        if (!icPattern.test(ic)) {
-            document.getElementById("icError").style.display = "block";
-            return;
+            if (!icPattern.test(ic)) {
+                icError.style.display = "block";
+                return;
+            } else {
+                icError.style.display = "none";
+            }
+
+            // 修改这里：同时保存 last_user 和 last_phone
+            db.ref("car_01").update({
+                last_user: name + " (" + ic + ")",
+                last_phone: phone
+            }).then(() => {
+                document.getElementById("formSection").style.display = "none";
+                document.getElementById("monitorSection").style.display = "block";
+                startMonitoring();
+            });
         }
 
-        if (!phonePattern.test(phone.replace(/-/g, ""))) {
-            document.getElementById("phoneError").style.display = "block";
-            return;
+        function startMonitoring() {
+            db.ref("car_01").on("value", (snapshot) => {
+                const data = snapshot.val();
+                if(!data) return;
+
+                const banner = document.getElementById("statusBanner");
+                if(data.status === "active") {
+                    banner.innerText = "ACTIVE";
+                    banner.className = "status-banner active";
+                } else {
+                    banner.innerText = "SECURED";
+                    banner.className = "status-banner";
+                }
+
+                // 更新显示
+                document.getElementById("userName").innerText = data.last_user || "---";
+                document.getElementById("userPhone").innerText = data.last_phone || "---";
+                document.getElementById("timeLeft").innerText = data.time_left || "0";
+                
+                const lat = data.location ? data.location.lat : 0;
+                const lng = data.location ? data.location.lng : 0;
+                document.getElementById("coords").innerText = lat.toFixed(5) + ", " + lng.toFixed(5);
+                document.getElementById("mapBtn").href = `https://www.google.com/maps?q=${lat},${lng}`;
+
+                if(data.history) {
+                    const logs = Object.values(data.history).reverse().slice(0, 3);
+                    const logHtml = logs.map(l => `<div>• ${l.user} [${l.action}]</div>`).join('');
+                    document.getElementById("historyLog").innerHTML = logHtml;
+                } else {
+                    document.getElementById("historyLog").innerText = "No records found.";
+                }
+            });
         }
-
-        if (!agree) {
-            alert("Please read and agree to the Terms & Conditions before proceeding.");
-            return;
-        }
-
-        // --- 开始处理提交 ---
-        btn.disabled = true;
-        btn.innerText = "Processing Authorization...";
-
-        const userSummary = "User: " + name + " | IC: " + ic + " | Ph: " + phone;
-
-        db.ref("car_01").update({
-            status: "active",
-            last_user: userSummary,
-            is_banned: false
-        }).then(() => {
-            // --- 显示成功提交的覆盖层 ---
-            document.getElementById("successOverlay").style.display = "flex";
-            
-            // 6秒后刷新页面
-            setTimeout(() => { location.reload(); }, 6000);
-        }).catch((err) => {
-            alert("Database Error: " + err.message);
-            btn.disabled = false;
-            btn.innerText = "AUTHORIZE & UNLOCK";
-        });
-    }
-</script>
-
+    </script>
 </body>
 </html>
+
